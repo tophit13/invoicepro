@@ -1,0 +1,200 @@
+{% extends "inv_base.html" %}
+{% block title %}Dashboard · InvoicePro{% endblock %}
+
+{% block content %}
+
+<!-- Header -->
+<div class="flex items-center justify-between mb-6">
+  <div>
+    <h1 class="text-2xl font-semibold text-gray-900">Dashboard</h1>
+    <p class="text-sm text-gray-500 mt-0.5">{{ settings.business_name }}</p>
+  </div>
+  <div class="flex gap-2">
+    <a href="{{ url_for('inv_new') }}"
+       class="text-sm font-medium px-4 py-2 rounded-lg text-white transition"
+       style="background:{{ settings.primary_color or '#0d9488' }}">
+      + New Invoice
+    </a>
+    <a href="{{ url_for('pro_new') }}"
+       class="text-sm font-medium px-4 py-2 rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 transition">
+      + New Proposal
+    </a>
+  </div>
+</div>
+
+<!-- Stats -->
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+  <div class="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
+    <p class="text-xs font-medium text-gray-500 uppercase tracking-wide">Outstanding</p>
+    <p class="text-2xl font-bold text-gray-900 mt-1">${{ "%.2f"|format(outstanding) }}</p>
+    <p class="text-xs text-gray-400 mt-1">Awaiting payment</p>
+  </div>
+  <div class="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
+    <p class="text-xs font-medium text-gray-500 uppercase tracking-wide">Total Paid</p>
+    <p class="text-2xl font-bold text-green-600 mt-1">${{ "%.2f"|format(paid) }}</p>
+    <p class="text-xs text-gray-400 mt-1">All time</p>
+  </div>
+  <div class="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
+    <p class="text-xs font-medium text-gray-500 uppercase tracking-wide">Documents</p>
+    <p class="text-2xl font-bold text-gray-900 mt-1">{{ invoices|length + proposals|length }}</p>
+    <p class="text-xs text-gray-400 mt-1">{{ invoices|length }} invoices · {{ proposals|length }} proposals</p>
+  </div>
+</div>
+
+<!-- Tabs -->
+<div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+  <div class="border-b border-gray-100 px-6">
+    <nav class="flex gap-6 -mb-px">
+      <a href="?tab=invoices"
+         class="py-4 text-sm font-medium border-b-2 transition
+           {% if tab == 'invoices' %}border-teal-600 text-teal-700{% else %}border-transparent text-gray-500 hover:text-gray-700{% endif %}">
+        Invoices
+        <span class="ml-1.5 text-xs px-1.5 py-0.5 rounded-full
+          {% if tab == 'invoices' %}bg-teal-50 text-teal-700{% else %}bg-gray-100 text-gray-500{% endif %}">
+          {{ invoices|length }}
+        </span>
+      </a>
+      <a href="?tab=proposals"
+         class="py-4 text-sm font-medium border-b-2 transition
+           {% if tab == 'proposals' %}border-teal-600 text-teal-700{% else %}border-transparent text-gray-500 hover:text-gray-700{% endif %}">
+        Proposals
+        <span class="ml-1.5 text-xs px-1.5 py-0.5 rounded-full
+          {% if tab == 'proposals' %}bg-teal-50 text-teal-700{% else %}bg-gray-100 text-gray-500{% endif %}">
+          {{ proposals|length }}
+        </span>
+      </a>
+    </nav>
+  </div>
+
+  <!-- Invoices table -->
+  {% if tab == 'invoices' %}
+    {% if invoices %}
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="text-xs font-medium text-gray-400 uppercase tracking-wide bg-gray-50">
+          <th class="text-left px-6 py-3">Number</th>
+          <th class="text-left px-6 py-3">Client</th>
+          <th class="text-left px-6 py-3">Date</th>
+          <th class="text-right px-6 py-3">Amount</th>
+          <th class="text-left px-6 py-3">Status</th>
+          <th class="px-6 py-3"></th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-50">
+        {% for inv in invoices %}
+        {% set doc, items = inv, [] %}
+        <tr class="hover:bg-gray-50 transition">
+          <td class="px-6 py-4 font-medium text-gray-800">{{ inv.number }}</td>
+          <td class="px-6 py-4">
+            <div class="font-medium text-gray-800">{{ inv.client_name or '—' }}</div>
+            {% if inv.client_email %}
+            <div class="text-xs text-gray-400">{{ inv.client_email }}</div>
+            {% endif %}
+          </td>
+          <td class="px-6 py-4 text-gray-500">{{ inv.date or '—' }}</td>
+          <td class="px-6 py-4 text-right font-medium text-gray-800">
+            {%- set _, items2 = [], [] -%}
+            <!-- computed server-side would be ideal; showing stored status -->
+            —
+          </td>
+          <td class="px-6 py-4">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium
+              {% if inv.status == 'paid' %}bg-green-100 text-green-700
+              {% elif inv.status == 'sent' %}bg-blue-100 text-blue-700
+              {% elif inv.status == 'viewed' %}bg-purple-100 text-purple-700
+              {% else %}bg-gray-100 text-gray-600{% endif %}">
+              {{ inv.status|capitalize }}
+            </span>
+          </td>
+          <td class="px-6 py-4 text-right">
+            <div class="flex items-center justify-end gap-2">
+              <a href="{{ url_for('inv_edit', doc_id=inv.id) }}"
+                 class="text-xs font-medium text-teal-600 hover:text-teal-700">Edit</a>
+              <a href="{{ url_for('inv_print', doc_id=inv.id) }}" target="_blank"
+                 class="text-xs font-medium text-gray-400 hover:text-gray-600">PDF</a>
+              <form method="POST" action="{{ url_for('inv_delete', doc_id=inv.id) }}"
+                    onsubmit="return confirm('Delete this invoice?')" class="inline">
+                <button type="submit" class="text-xs text-red-400 hover:text-red-600">Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="text-center py-16">
+      <div class="text-4xl mb-3">🧾</div>
+      <p class="text-gray-500 text-sm">No invoices yet.</p>
+      <a href="{{ url_for('inv_new') }}"
+         class="mt-4 inline-block text-sm font-medium px-4 py-2 rounded-lg text-white"
+         style="background:{{ settings.primary_color or '#0d9488' }}">
+        Create your first invoice
+      </a>
+    </div>
+    {% endif %}
+
+  <!-- Proposals table -->
+  {% else %}
+    {% if proposals %}
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="text-xs font-medium text-gray-400 uppercase tracking-wide bg-gray-50">
+          <th class="text-left px-6 py-3">Number</th>
+          <th class="text-left px-6 py-3">Client</th>
+          <th class="text-left px-6 py-3">Date</th>
+          <th class="text-left px-6 py-3">Status</th>
+          <th class="px-6 py-3"></th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-50">
+        {% for pro in proposals %}
+        <tr class="hover:bg-gray-50 transition">
+          <td class="px-6 py-4 font-medium text-gray-800">{{ pro.number }}</td>
+          <td class="px-6 py-4">
+            <div class="font-medium text-gray-800">{{ pro.client_name or '—' }}</div>
+            {% if pro.client_email %}
+            <div class="text-xs text-gray-400">{{ pro.client_email }}</div>
+            {% endif %}
+          </td>
+          <td class="px-6 py-4 text-gray-500">{{ pro.date or '—' }}</td>
+          <td class="px-6 py-4">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium
+              {% if pro.status == 'approved' %}bg-teal-100 text-teal-700
+              {% elif pro.status == 'sent' %}bg-blue-100 text-blue-700
+              {% elif pro.status == 'viewed' %}bg-purple-100 text-purple-700
+              {% else %}bg-gray-100 text-gray-600{% endif %}">
+              {{ pro.status|capitalize }}
+            </span>
+          </td>
+          <td class="px-6 py-4 text-right">
+            <div class="flex items-center justify-end gap-2">
+              <a href="{{ url_for('inv_edit', doc_id=pro.id) }}"
+                 class="text-xs font-medium text-teal-600 hover:text-teal-700">Edit</a>
+              <a href="{{ url_for('inv_print', doc_id=pro.id) }}" target="_blank"
+                 class="text-xs font-medium text-gray-400 hover:text-gray-600">PDF</a>
+              <form method="POST" action="{{ url_for('inv_delete', doc_id=pro.id) }}"
+                    onsubmit="return confirm('Delete this proposal?')" class="inline">
+                <button type="submit" class="text-xs text-red-400 hover:text-red-600">Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="text-center py-16">
+      <div class="text-4xl mb-3">📋</div>
+      <p class="text-gray-500 text-sm">No proposals yet.</p>
+      <a href="{{ url_for('pro_new') }}"
+         class="mt-4 inline-block text-sm font-medium px-4 py-2 rounded-lg text-white"
+         style="background:{{ settings.primary_color or '#0d9488' }}">
+        Create your first proposal
+      </a>
+    </div>
+    {% endif %}
+  {% endif %}
+</div>
+
+{% endblock %}

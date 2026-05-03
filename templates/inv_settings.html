@@ -1,0 +1,111 @@
+{% extends "inv_base.html" %}
+{% block title %}Settings · InvoicePro{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl">
+
+  <div class="flex items-center justify-between mb-6">
+    <div>
+      <h1 class="text-2xl font-semibold text-gray-900">Settings</h1>
+      <p class="text-sm text-gray-500 mt-0.5">Business profile &amp; how clients pay you</p>
+    </div>
+    <a href="{{ url_for('inv_dashboard') }}"
+       class="text-sm text-gray-400 hover:text-gray-600 transition">← Dashboard</a>
+  </div>
+
+  <form method="POST" class="space-y-4">
+
+    <!-- Business info -->
+    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+      <h2 class="text-sm font-semibold text-gray-700 mb-4">Business Info</h2>
+      <div class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-gray-500 mb-1">Business Name</label>
+            <input type="text" name="business_name" value="{{ settings.business_name }}"
+                   class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-500 mb-1">Business Email</label>
+            <input type="email" name="business_email" value="{{ settings.business_email }}"
+                   class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent">
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-gray-500 mb-1">Phone / WhatsApp</label>
+            <input type="text" name="business_phone" value="{{ settings.business_phone }}"
+                   class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                   placeholder="+20 10 xxxx xxxx">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-500 mb-1">Brand Color</label>
+            <div class="flex items-center gap-2">
+              <input type="color" name="primary_color" value="{{ settings.primary_color or '#0d9488' }}"
+                     class="h-9 w-14 border border-gray-200 rounded-lg cursor-pointer p-0.5">
+              <input type="text" id="color_hex" value="{{ settings.primary_color or '#0d9488' }}"
+                     onchange="document.querySelector('[name=primary_color]').value=this.value"
+                     class="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent">
+            </div>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-500 mb-1">Address (shown on invoices)</label>
+          <textarea name="business_address" rows="2"
+                    class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent resize-none"
+                    >{{ settings.business_address }}</textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-500 mb-1">Logo URL <span class="text-gray-400 font-normal">(optional — upload to Imgur or any host)</span></label>
+          <input type="url" name="logo_url" value="{{ settings.logo_url }}"
+                 class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                 placeholder="https://i.imgur.com/yourlogo.png">
+        </div>
+      </div>
+    </div>
+
+    <!-- Payment instructions (replaces Stripe) -->
+    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+      <div class="flex items-center justify-between mb-1">
+        <h2 class="text-sm font-semibold text-gray-700">How Clients Pay You</h2>
+        <span class="text-xs px-2 py-0.5 rounded-full
+          {% if settings.payment_instructions %}bg-green-100 text-green-700{% else %}bg-amber-100 text-amber-700{% endif %}">
+          {% if settings.payment_instructions %}Set up{% else %}Not set{% endif %}
+        </span>
+      </div>
+      <p class="text-xs text-gray-400 mb-4">
+        This text appears on every invoice under the total. Write your bank account, Instapay, Vodafone Cash, or any instructions you want clients to follow.
+      </p>
+      <textarea name="payment_instructions" rows="5"
+                class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                placeholder="Bank: CIB Egypt&#10;Account name: Your Name&#10;Account number: 1234567890&#10;&#10;— OR —&#10;&#10;Instapay: yourname@instapay&#10;Vodafone Cash: 01xxxxxxxxx&#10;&#10;Please include your invoice number in the transfer note.">{{ settings.payment_instructions }}</textarea>
+    </div>
+
+    <!-- Security -->
+    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+      <h2 class="text-sm font-semibold text-gray-700 mb-4">Security</h2>
+      <div>
+        <label class="block text-xs font-medium text-gray-500 mb-1">New Admin Password</label>
+        <input type="password" name="admin_password"
+               class="w-full sm:w-64 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+               placeholder="Leave blank to keep current">
+      </div>
+    </div>
+
+    <div class="flex justify-end">
+      <button type="submit"
+              class="px-6 py-2.5 rounded-xl text-white text-sm font-semibold shadow-sm transition hover:opacity-90"
+              style="background:{{ settings.primary_color or '#0d9488' }}">
+        Save Settings
+      </button>
+    </div>
+
+  </form>
+</div>
+
+<script>
+  document.querySelector('[name="primary_color"]').addEventListener('input', function() {
+    document.getElementById('color_hex').value = this.value;
+  });
+</script>
+{% endblock %}

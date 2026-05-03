@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Admin Login</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; }
+    .card { background: #fff; border-radius: 16px; box-shadow: 0 8px 32px rgba(0,0,0,0.10); padding: 40px; width: 360px; }
+    h1 { font-size: 22px; margin-bottom: 6px; }
+    p.sub { color: #64748b; font-size: 14px; margin-bottom: 28px; }
+    label { font-size: 13px; font-weight: 600; color: #374151; display: block; margin-bottom: 6px; }
+    input {
+      width: 100%; padding: 10px 14px;
+      border: 1px solid #e2e8f0; border-radius: 8px;
+      font-size: 14px; outline: none; margin-bottom: 20px;
+    }
+    input:focus { border-color: #2563eb; }
+    button {
+      width: 100%; background: #2563eb; color: #fff;
+      border: none; border-radius: 8px; padding: 12px;
+      font-size: 15px; font-weight: 600; cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+    .error { color: #ef4444; font-size: 13px; margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Admin Panel</h1>
+    <p class="sub">Enter your password to continue</p>
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        <div class="error">{{ messages[0] }}</div>
+      {% endif %}
+    {% endwith %}
+    <form method="POST">
+      <label>Password</label>
+      <input type="password" name="password" autofocus placeholder="••••••••"/>
+      <button type="submit">Login</button>
+    </form>
+  </div>
+</body>
+</html>

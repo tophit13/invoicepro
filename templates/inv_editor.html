@@ -1,0 +1,446 @@
+{% extends "inv_base.html" %}
+{% block title %}{{ doc.number }} · InvoicePro{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-5">
+  <div class="flex items-center gap-3">
+    <a href="{{ url_for('inv_dashboard', tab=doc.doc_type+'s') }}"
+       class="text-gray-400 hover:text-gray-600 transition text-sm">← Back</a>
+    <span class="text-gray-300">|</span>
+    <h1 class="text-lg font-semibold text-gray-800">{{ doc.number }}</h1>
+    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium
+      {% if doc.status == 'paid' %}bg-green-100 text-green-700
+      {% elif doc.status == 'sent' %}bg-blue-100 text-blue-700
+      {% elif doc.status == 'approved' %}bg-teal-100 text-teal-700
+      {% else %}bg-gray-100 text-gray-600{% endif %}">
+      {{ doc.status|capitalize }}
+    </span>
+    <span class="text-xs text-gray-400 capitalize">{{ doc.doc_type }}</span>
+  </div>
+  <div class="flex items-center gap-2">
+    <a href="{{ url_for('inv_print', doc_id=doc.id) }}" target="_blank"
+       class="text-xs font-medium px-3 py-1.5 rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 transition">
+      ↓ PDF
+    </a>
+    <form method="POST" action="{{ url_for('inv_send', doc_id=doc.id) }}" class="inline">
+      <button type="submit"
+              class="text-xs font-medium px-3 py-1.5 rounded-lg border border-teal-200 text-teal-700 hover:bg-teal-50 transition">
+        Send to Client
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- Client link banner -->
+{% if doc.status != 'draft' %}
+<div class="mb-5 bg-teal-50 border border-teal-100 rounded-xl px-4 py-3 flex items-center justify-between text-sm">
+  <span class="text-teal-700 font-medium">Client link:</span>
+  <span class="text-teal-600 text-xs font-mono truncate mx-3 flex-1">{{ client_url }}</span>
+  <button onclick="navigator.clipboard.writeText('{{ client_url }}');this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',2000)"
+          class="text-xs font-medium px-3 py-1 rounded-lg bg-teal-600 text-white hover:bg-teal-700 transition flex-shrink-0">
+    Copy
+  </button>
+</div>
+{% endif %}
+
+<!-- Two-panel layout -->
+<div class="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-6">
+
+  <!-- LEFT: Live Preview -->
+  <div class="hidden lg:block">
+    <div class="sticky top-20">
+      <p class="text-xs font-medium text-gray-400 uppercase tracking-wide mb-2">Live Preview</p>
+      <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden" style="height:520px">
+        <div style="transform:scale(0.52);transform-origin:top left;width:calc(100%/0.52);pointer-events:none">
+          <div class="p-8 min-h-full" id="preview-root">
+
+            <!-- preview header -->
+            <div class="flex justify-between items-start mb-8">
+              <div>
+                <div class="text-2xl font-bold text-gray-900 mb-1" id="prev-biz">{{ settings.business_name }}</div>
+                <div class="text-sm text-gray-500" id="prev-biz-email">{{ settings.business_email }}</div>
+                <div class="text-sm text-gray-500 whitespace-pre-line" id="prev-biz-addr">{{ settings.business_address }}</div>
+              </div>
+              <div class="text-right">
+                <div class="text-3xl font-bold mb-1" style="color:{{ settings.primary_color or '#0d9488' }}">
+                  {{ doc.doc_type|upper }}
+                </div>
+                <div class="text-sm text-gray-500"># <span id="prev-number">{{ doc.number }}</span></div>
+              </div>
+            </div>
+
+            <!-- client block -->
+            <div class="grid grid-cols-2 gap-6 mb-8">
+              <div>
+                <div class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Bill To</div>
+                <div class="font-semibold text-gray-800" id="prev-client-name">{{ doc.client_name or 'Client Name' }}</div>
+                <div class="text-sm text-gray-500" id="prev-client-email">{{ doc.client_email or '' }}</div>
+              </div>
+              <div class="text-right">
+                <div class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Date</div>
+                <div class="text-sm text-gray-700" id="prev-date">{{ doc.date or '' }}</div>
+                {% if doc.due_date %}
+                <div class="text-xs text-gray-400 mt-1">Due: <span id="prev-due">{{ doc.due_date }}</span></div>
+                {% endif %}
+              </div>
+            </div>
+
+            <!-- line items -->
+            <table class="w-full text-sm mb-6">
+              <thead>
+                <tr style="background:{{ settings.primary_color or '#0d9488' }}" class="text-white text-xs">
+                  <th class="text-left px-3 py-2 rounded-tl-lg">Description</th>
+                  <th class="text-center px-3 py-2 w-12">Qty</th>
+                  <th class="text-right px-3 py-2 w-20">Rate</th>
+                  <th class="text-right px-3 py-2 w-20 rounded-tr-lg">Amount</th>
+                </tr>
+              </thead>
+              <tbody id="prev-items" class="divide-y divide-gray-100">
+                {% for item in items %}
+                <tr>
+                  <td class="px-3 py-2 text-gray-700">{{ item.description }}</td>
+                  <td class="px-3 py-2 text-center text-gray-500">{{ item.qty }}</td>
+                  <td class="px-3 py-2 text-right text-gray-500">${{ "%.2f"|format(item.rate) }}</td>
+                  <td class="px-3 py-2 text-right font-medium">${{ "%.2f"|format(item.qty * item.rate) }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+
+            <!-- totals -->
+            <div class="flex justify-end">
+              <div class="w-48 text-sm space-y-1">
+                <div class="flex justify-between text-gray-500">
+                  <span>Subtotal</span>
+                  <span id="prev-subtotal">${{ "%.2f"|format(subtotal) }}</span>
+                </div>
+                {% if doc.tax_rate %}
+                <div class="flex justify-between text-gray-500">
+                  <span>Tax ({{ doc.tax_rate }}%)</span>
+                  <span id="prev-tax">${{ "%.2f"|format(tax) }}</span>
+                </div>
+                {% endif %}
+                <div class="flex justify-between font-bold text-gray-900 text-base border-t border-gray-200 pt-2 mt-2">
+                  <span>Total Due</span>
+                  <span id="prev-total">${{ "%.2f"|format(total) }}</span>
+                </div>
+              </div>
+            </div>
+
+            {% if doc.notes %}
+            <div class="mt-6 text-xs text-gray-500 border-t border-gray-100 pt-4" id="prev-notes">
+              {{ doc.notes }}
+            </div>
+            {% endif %}
+
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Edit Form -->
+  <div>
+    <form method="POST" id="edit-form">
+      <div class="space-y-4">
+
+        <!-- Client info -->
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+          <h2 class="text-sm font-semibold text-gray-700 mb-4">Client Details</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-gray-500 mb-1">Client Name</label>
+              <input type="text" name="client_name" value="{{ doc.client_name or '' }}"
+                     oninput="syncPreview()"
+                     class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                     placeholder="Acme Corp">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-500 mb-1">Client Email</label>
+              <input type="email" name="client_email" value="{{ doc.client_email or '' }}"
+                     oninput="syncPreview()"
+                     class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                     placeholder="client@acme.com">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-500 mb-1">Date</label>
+              <input type="date" name="date" value="{{ doc.date or '' }}"
+                     oninput="syncPreview()"
+                     class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent">
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+            <div>
+              <label class="block text-xs font-medium text-gray-500 mb-1">Due Date</label>
+              <input type="date" name="due_date" value="{{ doc.due_date or '' }}"
+                     class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-500 mb-1">Tax Rate (%)</label>
+              <input type="number" name="tax_rate" id="tax_rate" min="0" max="100" step="0.01"
+                     value="{{ doc.tax_rate or 0 }}"
+                     oninput="recalc()"
+                     class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                     placeholder="0">
+            </div>
+          </div>
+        </div>
+
+        <!-- Line items -->
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+          <h2 class="text-sm font-semibold text-gray-700 mb-4">Line Items</h2>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="text-xs font-medium text-gray-400 uppercase tracking-wide border-b border-gray-100">
+                  <th class="text-left pb-2 pr-3">Description</th>
+                  <th class="text-center pb-2 px-2 w-20">Qty</th>
+                  <th class="text-right pb-2 px-2 w-28">Rate ($)</th>
+                  <th class="text-right pb-2 pl-2 w-24">Amount</th>
+                  <th class="w-8"></th>
+                </tr>
+              </thead>
+              <tbody id="line-items-body">
+                {% for item in items %}
+                <tr class="line-item-row border-b border-gray-50">
+                  <td class="py-2 pr-3">
+                    <input type="text" name="desc[]" value="{{ item.description }}"
+                           oninput="syncPreview()"
+                           class="w-full border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                           placeholder="Website Design">
+                  </td>
+                  <td class="py-2 px-2">
+                    <input type="number" name="qty[]" value="{{ item.qty }}" min="0" step="0.01"
+                           oninput="recalc()"
+                           class="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-sm text-center focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent">
+                  </td>
+                  <td class="py-2 px-2">
+                    <input type="number" name="rate[]" value="{{ item.rate }}" min="0" step="0.01"
+                           oninput="recalc()"
+                           class="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-sm text-right focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent">
+                  </td>
+                  <td class="py-2 pl-2 text-right font-medium text-gray-700 amount-cell">
+                    ${{ "%.2f"|format(item.qty * item.rate) }}
+                  </td>
+                  <td class="py-2 pl-1">
+                    <button type="button" onclick="removeRow(this)"
+                            class="text-gray-300 hover:text-red-400 transition text-lg leading-none">×</button>
+                  </td>
+                </tr>
+                {% endfor %}
+
+                {% if not items %}
+                <tr class="line-item-row border-b border-gray-50">
+                  <td class="py-2 pr-3">
+                    <input type="text" name="desc[]" oninput="syncPreview()"
+                           class="w-full border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                           placeholder="Website Design">
+                  </td>
+                  <td class="py-2 px-2">
+                    <input type="number" name="qty[]" value="1" min="0" step="0.01" oninput="recalc()"
+                           class="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-sm text-center focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent">
+                  </td>
+                  <td class="py-2 px-2">
+                    <input type="number" name="rate[]" value="0" min="0" step="0.01" oninput="recalc()"
+                           class="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-sm text-right focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent">
+                  </td>
+                  <td class="py-2 pl-2 text-right font-medium text-gray-700 amount-cell">$0.00</td>
+                  <td class="py-2 pl-1">
+                    <button type="button" onclick="removeRow(this)"
+                            class="text-gray-300 hover:text-red-400 transition text-lg leading-none">×</button>
+                  </td>
+                </tr>
+                {% endif %}
+              </tbody>
+            </table>
+          </div>
+
+          <button type="button" onclick="addRow()"
+                  class="mt-3 text-sm text-teal-600 hover:text-teal-700 font-medium transition">
+            + Add item
+          </button>
+
+          <!-- Totals -->
+          <div class="flex justify-end mt-6">
+            <div class="w-56 text-sm space-y-2">
+              <div class="flex justify-between text-gray-500">
+                <span>Subtotal</span>
+                <span id="subtotal-display">${{ "%.2f"|format(subtotal) }}</span>
+              </div>
+              <div class="flex justify-between text-gray-500" id="tax-line" {% if not doc.tax_rate %}style="display:none"{% endif %}>
+                <span>Tax (<span id="tax-rate-display">{{ doc.tax_rate or 0 }}</span>%)</span>
+                <span id="tax-display">${{ "%.2f"|format(tax) }}</span>
+              </div>
+              <div class="flex justify-between font-bold text-gray-900 text-base border-t border-gray-200 pt-2">
+                <span>Total Due</span>
+                <span id="total-display">${{ "%.2f"|format(total) }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Proposal-only fields -->
+        {% if doc.doc_type == 'proposal' %}
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+          <h2 class="text-sm font-semibold text-gray-700 mb-4">Proposal Details</h2>
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs font-medium text-gray-500 mb-1">Project Overview</label>
+              <textarea name="project_overview" rows="4"
+                        class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent resize-none"
+                        placeholder="Describe the project scope and deliverables…">{{ doc.project_overview or '' }}</textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-500 mb-1">Payment Terms</label>
+              <input type="text" name="payment_terms" value="{{ doc.payment_terms or 'Due on receipt' }}"
+                     class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                     placeholder="e.g. 50% upfront, 50% on delivery">
+            </div>
+          </div>
+        </div>
+        {% else %}
+        <input type="hidden" name="project_overview" value="{{ doc.project_overview or '' }}">
+        <input type="hidden" name="payment_terms" value="{{ doc.payment_terms or '' }}">
+        {% endif %}
+
+        <!-- Notes -->
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+          <h2 class="text-sm font-semibold text-gray-700 mb-4">Notes</h2>
+          <textarea name="notes" rows="3" oninput="syncPreview()"
+                    class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent resize-none"
+                    placeholder="Bank details, thank-you note, terms…">{{ doc.notes or '' }}</textarea>
+        </div>
+
+        <!-- Save button -->
+        <div class="flex justify-end gap-3">
+          <a href="{{ url_for('inv_dashboard', tab=doc.doc_type+'s') }}"
+             class="px-5 py-2.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition">
+            Cancel
+          </a>
+          <button type="submit"
+                  class="px-6 py-2.5 rounded-xl text-white text-sm font-semibold shadow-sm transition hover:opacity-90"
+                  style="background:{{ settings.primary_color or '#0d9488' }}">
+            Save
+          </button>
+        </div>
+
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+// ── Live preview sync ────────────────────────────────────────────────────────
+function syncPreview() {
+  const v = (sel) => (document.querySelector(sel) || {}).value || '';
+  setText('prev-client-name', v('[name="client_name"]') || 'Client Name');
+  setText('prev-client-email', v('[name="client_email"]'));
+  setText('prev-date', v('[name="date"]'));
+  recalc();
+}
+
+function setText(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val;
+}
+
+// ── Line item math ────────────────────────────────────────────────────────────
+function recalc() {
+  const rows = document.querySelectorAll('.line-item-row');
+  let subtotal = 0;
+  rows.forEach(row => {
+    const qty  = parseFloat(row.querySelector('[name="qty[]"]')?.value || 0);
+    const rate = parseFloat(row.querySelector('[name="rate[]"]')?.value || 0);
+    const amt  = qty * rate;
+    subtotal += amt;
+    const cell = row.querySelector('.amount-cell');
+    if (cell) cell.textContent = '$' + amt.toFixed(2);
+  });
+  const taxRate = parseFloat(document.getElementById('tax_rate')?.value || 0);
+  const tax     = subtotal * taxRate / 100;
+  const total   = subtotal + tax;
+
+  setText('subtotal-display', '$' + subtotal.toFixed(2));
+  setText('tax-display', '$' + tax.toFixed(2));
+  setText('total-display', '$' + total.toFixed(2));
+  setText('tax-rate-display', taxRate);
+
+  const taxLine = document.getElementById('tax-line');
+  if (taxLine) taxLine.style.display = taxRate > 0 ? '' : 'none';
+
+  // mirror to preview
+  setText('prev-subtotal', '$' + subtotal.toFixed(2));
+  setText('prev-tax', '$' + tax.toFixed(2));
+  setText('prev-total', '$' + total.toFixed(2));
+  rebuildPreviewItems();
+}
+
+function rebuildPreviewItems() {
+  const tbody = document.getElementById('prev-items');
+  if (!tbody) return;
+  const rows = document.querySelectorAll('.line-item-row');
+  tbody.innerHTML = '';
+  rows.forEach(row => {
+    const desc = row.querySelector('[name="desc[]"]')?.value || '';
+    const qty  = parseFloat(row.querySelector('[name="qty[]"]')?.value || 0);
+    const rate = parseFloat(row.querySelector('[name="rate[]"]')?.value || 0);
+    if (!desc && !rate) return;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="px-3 py-2 text-gray-700">${escHtml(desc)}</td>
+      <td class="px-3 py-2 text-center text-gray-500">${qty}</td>
+      <td class="px-3 py-2 text-right text-gray-500">$${rate.toFixed(2)}</td>
+      <td class="px-3 py-2 text-right font-medium">$${(qty*rate).toFixed(2)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── Add / remove rows ─────────────────────────────────────────────────────────
+function addRow() {
+  const tbody = document.getElementById('line-items-body');
+  const tr = document.createElement('tr');
+  tr.className = 'line-item-row border-b border-gray-50';
+  tr.innerHTML = `
+    <td class="py-2 pr-3">
+      <input type="text" name="desc[]" oninput="syncPreview()"
+             class="w-full border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+             placeholder="Description">
+    </td>
+    <td class="py-2 px-2">
+      <input type="number" name="qty[]" value="1" min="0" step="0.01" oninput="recalc()"
+             class="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-sm text-center focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent">
+    </td>
+    <td class="py-2 px-2">
+      <input type="number" name="rate[]" value="0" min="0" step="0.01" oninput="recalc()"
+             class="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-sm text-right focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent">
+    </td>
+    <td class="py-2 pl-2 text-right font-medium text-gray-700 amount-cell">$0.00</td>
+    <td class="py-2 pl-1">
+      <button type="button" onclick="removeRow(this)"
+              class="text-gray-300 hover:text-red-400 transition text-lg leading-none">×</button>
+    </td>
+  `;
+  tbody.appendChild(tr);
+  tr.querySelector('input[name="desc[]"]').focus();
+}
+
+function removeRow(btn) {
+  const row = btn.closest('tr');
+  if (document.querySelectorAll('.line-item-row').length > 1) {
+    row.remove();
+  } else {
+    row.querySelectorAll('input').forEach(i => i.value = i.type === 'number' ? (i.name.includes('qty') ? 1 : 0) : '');
+  }
+  recalc();
+}
+
+// Run on load
+syncPreview();
+</script>
+{% endblock %}

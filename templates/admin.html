@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Admin — {{ config.business_name }}</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; }
+
+    /* Layout */
+    .layout { display: flex; min-height: 100vh; }
+
+    .sidebar {
+      width: 220px; background: #1e293b; color: #cbd5e1;
+      padding: 24px 0; display: flex; flex-direction: column;
+      position: fixed; top: 0; left: 0; height: 100vh;
+    }
+
+    .sidebar-brand { padding: 0 20px 24px; font-size: 18px; font-weight: 700; color: #fff; border-bottom: 1px solid #334155; }
+    .sidebar-brand span { font-size: 12px; font-weight: 400; color: #64748b; display: block; margin-top: 2px; }
+
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px 20px; cursor: pointer;
+      transition: background 0.15s; font-size: 14px;
+      border: none; background: none; color: #cbd5e1; width: 100%; text-align: left;
+    }
+    .nav-item:hover  { background: #334155; color: #fff; }
+    .nav-item.active { background: #2563eb; color: #fff; }
+
+    .sidebar-footer { margin-top: auto; padding: 16px 20px; border-top: 1px solid #334155; }
+    .sidebar-footer a { color: #64748b; font-size: 13px; text-decoration: none; }
+    .sidebar-footer a:hover { color: #fff; }
+
+    .main { margin-left: 220px; flex: 1; padding: 32px; }
+
+    /* Header */
+    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 28px; }
+    .page-header h1 { font-size: 22px; }
+    .badge { background: #dcfce7; color: #16a34a; font-size: 12px; padding: 4px 10px; border-radius: 99px; font-weight: 600; }
+
+    /* Tabs */
+    .tab { display: none; }
+    .tab.active { display: block; }
+
+    /* Cards */
+    .card { background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 20px; }
+    .card h2 { font-size: 16px; margin-bottom: 18px; color: #1e293b; }
+
+    /* Form */
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group.full { grid-column: 1 / -1; }
+    label { font-size: 13px; font-weight: 600; color: #374151; }
+    input[type="text"], input[type="password"], input[type="color"], textarea {
+      padding: 9px 12px; border: 1px solid #e2e8f0;
+      border-radius: 8px; font-size: 14px; outline: none; font-family: inherit;
+      transition: border 0.15s;
+    }
+    input:focus, textarea:focus { border-color: #2563eb; }
+    textarea { resize: vertical; min-height: 160px; }
+
+    .color-row { display: flex; gap: 10px; align-items: center; }
+    .color-row input[type="color"] { width: 44px; height: 36px; padding: 2px; cursor: pointer; border-radius: 6px; }
+    .color-row input[type="text"]  { flex: 1; }
+
+    .btn { padding: 10px 20px; border-radius: 8px; border: none; font-size: 14px; font-weight: 600; cursor: pointer; transition: opacity 0.15s; }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-primary:hover { opacity: 0.85; }
+    .btn-secondary { background: #f1f5f9; color: #374151; }
+    .btn-secondary:hover { background: #e2e8f0; }
+
+    .alert { padding: 12px 16px; border-radius: 8px; font-size: 14px; margin-bottom: 20px; }
+    .alert-success { background: #dcfce7; color: #15803d; }
+
+    /* History */
+    .session-list { display: flex; flex-direction: column; gap: 8px; }
+    .session-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 16px; background: #f8fafc; border-radius: 8px; cursor: pointer;
+      border: 1px solid #e2e8f0; transition: background 0.15s;
+    }
+    .session-row:hover { background: #f1f5f9; }
+    .session-id { font-size: 12px; font-family: monospace; color: #64748b; }
+    .session-meta { font-size: 12px; color: #94a3b8; }
+    .session-count { background: #dbeafe; color: #1d4ed8; font-size: 12px; padding: 2px 8px; border-radius: 99px; font-weight: 600; }
+
+    /* Modal */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 100; justify-content: center; align-items: center; }
+    .modal-overlay.open { display: flex; }
+    .modal { background: #fff; border-radius: 16px; width: 560px; max-height: 80vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,0.2); }
+    .modal-header { padding: 20px 24px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
+    .modal-header h3 { font-size: 16px; }
+    .modal-close { background: none; border: none; font-size: 20px; cursor: pointer; color: #64748b; }
+    .modal-body { padding: 20px 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+    .msg { padding: 10px 14px; border-radius: 10px; font-size: 14px; max-width: 80%; line-height: 1.5; }
+    .msg.user { background: #2563eb; color: #fff; align-self: flex-end; border-bottom-right-radius: 3px; }
+    .msg.assistant { background: #f1f5f9; color: #1e293b; align-self: flex-start; border-bottom-left-radius: 3px; }
+    .msg-time { font-size: 10px; opacity: 0.6; margin-top: 4px; }
+
+    .empty { text-align: center; color: #94a3b8; padding: 40px 0; font-size: 14px; }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      Admin Panel
+      <span>{{ config.business_name }}</span>
+    </div>
+    <button class="nav-item active" onclick="showTab('branding', this)">🎨  Branding</button>
+    <button class="nav-item" onclick="showTab('bot', this)">🤖  Bot Settings</button>
+    <button class="nav-item" onclick="showTab('history', this)">💬  Chat History</button>
+    <button class="nav-item" onclick="showTab('security', this)">🔒  Security</button>
+    <div class="sidebar-footer">
+      <a href="/">← View Chat</a><br><br>
+      <a href="/admin/logout">Logout</a>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="page-header">
+      <h1>Dashboard</h1>
+      <span class="badge">Live</span>
+    </div>
+
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        <div class="alert alert-success">{{ messages[0] }}</div>
+      {% endif %}
+    {% endwith %}
+
+    <form method="POST" action="/admin/save">
+
+      <!-- BRANDING TAB -->
+      <div class="tab active" id="tab-branding">
+        <div class="card">
+          <h2>Branding</h2>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Business Name</label>
+              <input type="text" name="business_name" value="{{ config.business_name }}"/>
+            </div>
+            <div class="form-group">
+              <label>Brand Color</label>
+              <div class="color-row">
+                <input type="color" id="colorPicker" value="{{ config.primary_color }}" oninput="document.getElementById('colorHex').value=this.value"/>
+                <input type="text" id="colorHex" name="primary_color" value="{{ config.primary_color }}" oninput="document.getElementById('colorPicker').value=this.value"/>
+              </div>
+            </div>
+            <div class="form-group full">
+              <label>Logo URL <small style="font-weight:400;color:#94a3b8">(leave blank for emoji)</small></label>
+              <input type="text" name="logo_url" value="{{ config.logo_url }}" placeholder="https://yoursite.com/logo.png"/>
+            </div>
+            <div class="form-group full">
+              <label>Welcome Message</label>
+              <input type="text" name="welcome_message" value="{{ config.welcome_message }}"/>
+            </div>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Save Branding</button>
+      </div>
+
+      <!-- BOT SETTINGS TAB -->
+      <div class="tab" id="tab-bot">
+        <div class="card">
+          <h2>Bot Behavior</h2>
+          <div class="form-group">
+            <label>System Prompt <small style="font-weight:400;color:#94a3b8">— tells the bot who it is and what it knows</small></label>
+            <textarea name="system_prompt" rows="14">{{ config.system_prompt }}</textarea>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Save Bot Settings</button>
+      </div>
+
+      <!-- SECURITY TAB -->
+      <div class="tab" id="tab-security">
+        <div class="card">
+          <h2>Change Admin Password</h2>
+          <div class="form-group" style="max-width:320px">
+            <label>New Password <small style="font-weight:400;color:#94a3b8">(leave blank to keep current)</small></label>
+            <input type="password" name="admin_password" placeholder="New password"/>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Save Password</button>
+      </div>
+
+    </form>
+
+    <!-- HISTORY TAB (no form) -->
+    <div class="tab" id="tab-history">
+      <div class="card">
+        <h2>Chat Sessions</h2>
+        {% if sessions %}
+          <div class="session-list">
+            {% for s in sessions %}
+            <div class="session-row" onclick="openSession('{{ s[0] }}')">
+              <div>
+                <div class="session-id">{{ s[0][:8] }}…</div>
+                <div class="session-meta">Started: {{ s[2] }}</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:12px">
+                <span class="session-count">{{ s[1] }} msgs</span>
+                <span class="session-meta">{{ s[3] }}</span>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="empty">No conversations yet. When customers chat, sessions appear here.</div>
+        {% endif %}
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Conversation</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+  function showTab(name, btn) {
+    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+    document.querySelectorAll(".nav-item").forEach(b => b.classList.remove("active"));
+    document.getElementById("tab-" + name).classList.add("active");
+    btn.classList.add("active");
+  }
+
+  async function openSession(id) {
+    const res  = await fetch(`/admin/session/${id}`);
+    const msgs = await res.json();
+    const body = document.getElementById("modalBody");
+    body.innerHTML = "";
+    msgs.forEach(m => {
+      const div = document.createElement("div");
+      div.className = `msg ${m.role}`;
+      div.innerHTML = `${m.content}<div class="msg-time">${m.timestamp}</div>`;
+      body.appendChild(div);
+    });
+    document.getElementById("modal").classList.add("open");
+  }
+
+  function closeModal() {
+    document.getElementById("modal").classList.remove("open");
+  }
+
+  document.getElementById("modal").addEventListener("click", e => {
+    if (e.target === document.getElementById("modal")) closeModal();
+  });
+</script>
+</body>
+</html>

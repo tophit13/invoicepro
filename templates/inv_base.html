@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}InvoicePro{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .status-draft   { @apply bg-gray-100 text-gray-600; }
+    .status-sent    { @apply bg-blue-100 text-blue-700; }
+    .status-viewed  { @apply bg-purple-100 text-purple-700; }
+    .status-paid    { @apply bg-green-100 text-green-700; }
+    .status-approved{ @apply bg-teal-100 text-teal-700; }
+  </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+<!-- Nav -->
+<nav class="bg-white border-b border-gray-200 sticky top-0 z-50">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between h-14">
+    <a href="{{ url_for('inv_dashboard') }}" class="flex items-center gap-2">
+      {% if settings.logo_url %}
+        <img src="{{ settings.logo_url }}" class="h-7 w-auto" alt="logo">
+      {% else %}
+        <div class="h-7 w-7 rounded-lg flex items-center justify-center text-white text-xs font-bold"
+             style="background:{{ settings.primary_color or '#0d9488' }}">IP</div>
+      {% endif %}
+      <span class="font-semibold text-gray-800 text-sm hidden sm:block">
+        {{ settings.business_name or 'InvoicePro' }}
+      </span>
+    </a>
+
+    <div class="flex items-center gap-2">
+      <a href="{{ url_for('inv_new') }}"
+         class="text-xs font-medium px-3 py-1.5 rounded-lg text-white transition"
+         style="background:{{ settings.primary_color or '#0d9488' }}">
+        + Invoice
+      </a>
+      <a href="{{ url_for('pro_new') }}"
+         class="text-xs font-medium px-3 py-1.5 rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 transition">
+        + Proposal
+      </a>
+      <a href="{{ url_for('inv_settings') }}"
+         class="text-xs font-medium px-3 py-1.5 rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 transition">
+        Settings
+      </a>
+      <a href="{{ url_for('inv_logout') }}"
+         class="text-xs text-gray-400 hover:text-gray-600 transition px-2">
+        Logout
+      </a>
+    </div>
+  </div>
+</nav>
+
+<!-- Flash messages -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-3 space-y-2">
+      {% for cat, msg in messages %}
+        <div class="rounded-lg px-4 py-3 text-sm flex items-start gap-2
+          {% if cat == 'error' %}bg-red-50 text-red-700 border border-red-100
+          {% elif cat == 'info' %}bg-blue-50 text-blue-700 border border-blue-100
+          {% else %}bg-green-50 text-green-700 border border-green-100{% endif %}">
+          <span class="flex-1">{{ msg }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endwith %}
+
+<!-- Content -->
+<main class="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>
